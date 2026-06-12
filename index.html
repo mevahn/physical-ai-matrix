@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Physical AI 로봇 도입 매트릭스</title>
+<style>
+  :root{
+    --ink:#1A1A1A;
+    --accent:#177B57;       /* BCG-signature green */
+    --accent-soft:#177B5722;
+    --grey:#6B6B6B;
+    --hair:#D8D8D8;
+    --bg:#FFFFFF;
+    --quad:#FAFAF8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"맑은 고딕","Malgun Gothic",Arial,sans-serif;
+    color:var(--ink);background:var(--bg);
+    padding:28px 24px;line-height:1.45;
+  }
+  .wrap{max-width:880px;margin:0 auto;}
+  .eyebrow{font:600 11px/1 Arial;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent);margin-bottom:8px;}
+  h1{font:700 19px/1.3 Arial,"맑은 고딕";margin-bottom:4px;}
+  .sub{font-size:12.5px;color:var(--grey);margin-bottom:22px;}
+
+  .chart-card{border:1px solid var(--hair);background:var(--bg);}
+  .chart-head{display:flex;justify-content:space-between;align-items:baseline;
+    padding:14px 18px;border-bottom:1px solid var(--hair);}
+  .chart-title{font:700 13px/1 Arial,"맑은 고딕";}
+  .chart-axis-note{font-size:11px;color:var(--grey);}
+
+  .plot-area{position:relative;padding:18px 18px 8px;}
+  svg{width:100%;height:auto;display:block;overflow:visible;}
+
+  .quad-label{font:600 10px/1 Arial;fill:var(--grey);letter-spacing:.04em;}
+  .quad-fill-hot{fill:var(--accent-soft);}
+  .grid-line{stroke:var(--hair);stroke-width:1;}
+  .axis-line{stroke:var(--ink);stroke-width:1.2;}
+  .tick-label{font:11px Arial;fill:var(--grey);}
+  .axis-title{font:600 11px Arial;fill:var(--ink);}
+
+  .dot{fill:var(--accent);stroke:#fff;stroke-width:1.5;cursor:pointer;}
+  .dot.service{fill:var(--ink);}
+  .dot-label{font:11px "맑은 고딕",Arial;fill:var(--ink);pointer-events:none;}
+
+  .tooltip{position:absolute;pointer-events:none;opacity:0;
+    background:var(--ink);color:#fff;padding:9px 11px;border-radius:3px;
+    font-size:11.5px;max-width:230px;transition:opacity .12s ease;z-index:5;
+    box-shadow:0 4px 14px rgba(0,0,0,.18);}
+  .tooltip b{color:#fff;font-size:12px;}
+  .tooltip .tg{color:#9FE3C6;font-weight:600;}
+  .tooltip .row{margin-top:3px;color:#D6D6D6;}
+
+  .legend{display:flex;gap:18px;padding:10px 18px 16px;font-size:11.5px;color:var(--grey);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:11px;height:11px;border-radius:50%;display:inline-block;}
+
+  .bumper{margin-top:16px;background:var(--ink);color:#fff;
+    padding:11px 18px;font:600 12.5px/1.5 "맑은 고딕",Arial;}
+  .bumper .acc{color:#9FE3C6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">건축기술연구센터 · Domain-based Physical AI</div>
+  <h1>로봇 도입 우선순위 매트릭스</h1>
+  <div class="sub">기술 성숙도 × 도입 시급성 — 점에 마우스를 올리면 상세가 표시됩니다</div>
+
+  <div class="chart-card">
+    <div class="chart-head">
+      <span class="chart-title">기술 성숙도 (X) × 도입 시급성 (Y)</span>
+      <span class="chart-axis-note">● 시공 로봇　／　■ 서비스 로봇</span>
+    </div>
+    <div class="plot-area" id="plot">
+      <svg id="chart" viewBox="0 0 760 440" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="tooltip" id="tip"></div>
+    </div>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--accent)"></span>시공 로봇</span>
+      <span><span class="swatch" style="background:var(--ink)"></span>서비스 로봇</span>
+    </div>
+  </div>
+
+  <div class="bumper">
+    핵심: <span class="acc">성숙도는 낮지만 시급성이 높은 좌상단(공동개발 후보)</span>이 센터가 선제적으로 끌고 가야 할 영역이다.
+  </div>
+</div>
+
+<script>
+/* ───────────────────────────────────────────────────────────
+   ▼▼▼  여기 ROBOTS 배열만 수정하면 매트릭스가 자동으로 갱신됩니다  ▼▼▼
+   maturity / urgency : 1(낮음) ~ 3(높음)
+   type : "construction"(시공) | "service"(서비스)
+─────────────────────────────────────────────────────────── */
+const ROBOTS = [
+  {name:"스크리딩 로봇", domain:"콘크리트(난경)", why:"품질 일관성", maturity:2, urgency:3, type:"construction"},
+  {name:"3D 프린팅(콘크리트)", domain:"콘크리트(난경)", why:"신공법/품질", maturity:1, urgency:2, type:"construction"},
+  {name:"외벽 도장 로봇", domain:"자재(선근)", why:"안전 리스크", maturity:2, urgency:2, type:"construction"},
+  {name:"마킹 로봇", domain:"콘크리트(난경)", why:"품질·생산성", maturity:2, urgency:2, type:"construction"},
+  {name:"태양광 청소 로봇", domain:"건물에너지(은섭)", why:"코스트·O&M", maturity:3, urgency:2, type:"service"},
+];
+/* ▲▲▲  수정 영역 끝  ▲▲▲ */
+
+const svg = document.getElementById("chart");
+const tip = document.getElementById("tip");
+const plot = document.getElementById("plot");
+const NS = "http://www.w3.org/2000/svg";
+
+// plot geometry
+const W=760, H=440, ML=64, MR=24, MT=28, MB=52;
+const x0=ML, x1=W-MR, y0=H-MB, y1=MT;
+const sx = v => x0 + (v-0.5)/(3.5-0.5)*(x1-x0);
+const sy = v => y0 - (v-0.5)/(3.5-0.5)*(y0-y1);
+
+function el(tag, attrs){const e=document.createElementNS(NS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+
+// quadrant hot fill (top-left, 기준선 1.5/2.5)
+const divX=sx(1.5), divY=sy(2.5);
+svg.appendChild(el("rect",{x:x0,y:y1,width:divX-x0,height:divY-y1,class:"quad-fill-hot"}));
+
+// grid at 1.5 / 2.5 (quadrant dividers) + light grid
+[1.5,2.5].forEach(v=>{
+  svg.appendChild(el("line",{x1:sx(v),y1:y1,x2:sx(v),y2:y0,class:"grid-line"}));
+  svg.appendChild(el("line",{x1:x0,y1:sy(v),x2:x1,y2:sy(v),class:"grid-line"}));
+});
+
+// axes
+svg.appendChild(el("line",{x1:x0,y1:y0,x2:x1,y2:y0,class:"axis-line"}));
+svg.appendChild(el("line",{x1:x0,y1:y0,x2:x0,y2:y1,class:"axis-line"}));
+
+// ticks
+[1,2,3].forEach(v=>{
+  const tx=el("text",{x:sx(v),y:y0+18,class:"tick-label","text-anchor":"middle"});
+  tx.textContent=v; svg.appendChild(tx);
+  const ty=el("text",{x:x0-12,y:sy(v)+4,class:"tick-label","text-anchor":"end"});
+  ty.textContent=v; svg.appendChild(ty);
+});
+
+// axis titles
+const axX=el("text",{x:(x0+x1)/2,y:H-12,class:"axis-title","text-anchor":"middle"});
+axX.textContent="기술 성숙도  (1: 낮음 → 3: 높음)"; svg.appendChild(axX);
+const axY=el("text",{x:-(y0+y1)/2,y:16,class:"axis-title","text-anchor":"middle",transform:"rotate(-90)"});
+axY.textContent="도입 시급성  (1: 낮음 → 3: 높음)"; svg.appendChild(axY);
+
+// quadrant labels
+const quads=[
+  {x:sx(1.25),y:sy(2.75),t:"공동개발 후보"},
+  {x:sx(2.75),y:sy(2.75),t:"즉시 PoC"},
+  {x:sx(1.25),y:sy(1.25),t:"장기 관찰"},
+  {x:sx(2.75),y:sy(1.25),t:"모니터링"},
+];
+quads.forEach(q=>{
+  const t=el("text",{x:q.x,y:q.y,class:"quad-label","text-anchor":"middle"});
+  t.textContent=q.t; svg.appendChild(t);
+});
+
+// jitter for overlapping points
+function layout(data){
+  const groups={};
+  data.forEach((d,i)=>{const k=d.maturity+"_"+d.urgency;(groups[k]=groups[k]||[]).push(i);});
+  const pos=data.map(d=>({x:sx(d.maturity),y:sy(d.urgency)}));
+  Object.values(groups).forEach(idxs=>{
+    if(idxs.length===1)return;
+    const r=14, n=idxs.length;
+    idxs.forEach((idx,j)=>{
+      const ang=(2*Math.PI*j)/n - Math.PI/2;
+      pos[idx].x+=Math.cos(ang)*r; pos[idx].y+=Math.sin(ang)*r;
+    });
+  });
+  return pos;
+}
+const pos=layout(ROBOTS);
+
+ROBOTS.forEach((d,i)=>{
+  const p=pos[i];
+  let dot;
+  if(d.type==="service"){
+    const s=7;
+    dot=el("rect",{x:p.x-s,y:p.y-s,width:s*2,height:s*2,class:"dot service"});
+    dot._grow=()=>{dot.setAttribute("x",p.x-s-2);dot.setAttribute("y",p.y-s-2);
+      dot.setAttribute("width",(s+2)*2);dot.setAttribute("height",(s+2)*2);};
+    dot._shrink=()=>{dot.setAttribute("x",p.x-s);dot.setAttribute("y",p.y-s);
+      dot.setAttribute("width",s*2);dot.setAttribute("height",s*2);};
+  }else{
+    dot=el("circle",{cx:p.x,cy:p.y,r:6.5,class:"dot"});
+    dot._grow=()=>dot.setAttribute("r",9);
+    dot._shrink=()=>dot.setAttribute("r",6.5);
+  }
+  svg.appendChild(dot);
+
+  // label (right of dot, flips left near edge)
+  const flip = p.x > x1-120;
+  const lbl=el("text",{x:p.x+(flip?-10:10),y:p.y+4,class:"dot-label",
+    "text-anchor":flip?"end":"start"});
+  lbl.textContent=d.name; svg.appendChild(lbl);
+
+  const show=(ev)=>{
+    tip.innerHTML=`<b>${d.name}</b> <span class="tg">${d.type==="service"?"서비스":"시공"}</span>`+
+      `<div class="row">도메인 · ${d.domain}</div>`+
+      `<div class="row">도입 Why · ${d.why}</div>`+
+      `<div class="row">성숙도 ${d.maturity} / 시급성 ${d.urgency}</div>`;
+    const r=plot.getBoundingClientRect();
+    tip.style.left=(ev.clientX-r.left+12)+"px";
+    tip.style.top=(ev.clientY-r.top+12)+"px";
+    tip.style.opacity=1;
+  };
+  dot.addEventListener("mousemove",show);
+  dot.addEventListener("mouseenter",dot._grow);
+  dot.addEventListener("mouseleave",()=>{tip.style.opacity=0;dot._shrink();});
+});
+</script>
+</body>
+</html>
